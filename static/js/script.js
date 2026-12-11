@@ -29,7 +29,7 @@ formParticipante.addEventListener("submit", (event) => {
     event.preventDefault();
 
     const nome = inputNome.value.trim();
-    const email = inputEmail.value.trim();
+    const email = inputEmail.value.trim().toLowerCase();
 
     if (!nome || !email) {
         alert("Preencha o nome e o e-mail.");
@@ -37,7 +37,7 @@ formParticipante.addEventListener("submit", (event) => {
     }
 
     const emailExiste = participantes.some(
-        participante => participante.email.toLowerCase() === email.toLowerCase()
+        participante => participante.email === email
     );
 
     if (emailExiste) {
@@ -78,13 +78,13 @@ function atualizarLista() {
         listaParticipantes.appendChild(item);
     });
 
-    btnSortear.disabled = participantes.length < 3;
+    btnSortear.disabled = participantes.length < 2;
 }
 
 // Realiza o sorteio
 btnSortear.addEventListener("click", async () => {
-    if (participantes.length < 3) {
-        alert("Cadastre pelo menos 3 participantes.");
+    if (participantes.length < 2) {
+        alert("Cadastre pelo menos 2 participantes.");
         return;
     }
 
@@ -96,7 +96,6 @@ btnSortear.addEventListener("click", async () => {
 
     cadastro.hidden = true;
     processamento.hidden = false;
-
     btnSortear.disabled = true;
 
     try {
@@ -113,13 +112,14 @@ btnSortear.addEventListener("click", async () => {
         const dados = await resposta.json();
 
         if (!resposta.ok && resposta.status !== 207) {
-            throw new Error(dados.erro || "Não foi possível realizar o sorteio.");
+            throw new Error(
+                dados.erro || "Não foi possível realizar o sorteio."
+            );
         }
 
         sorteioAtual = dados.sorteio_id;
         chaveAdminAtual = dados.chave_admin;
 
-        // Guarda a chave administrativa apenas nesta sessão do navegador.
         sessionStorage.setItem(
             `amigo_oculto_${sorteioAtual}`,
             chaveAdminAtual
@@ -133,7 +133,6 @@ btnSortear.addEventListener("click", async () => {
     } catch (erro) {
         processamento.hidden = true;
         cadastro.hidden = false;
-
         btnSortear.disabled = false;
 
         alert(erro.message || "Erro ao realizar o sorteio.");
@@ -161,7 +160,6 @@ function mostrarResultadoEnvios(dados) {
             "O sorteio foi salvo, mas alguns e-mails não foram enviados. Você poderá tentar novamente.";
     }
 
-    // Mostra a chave de administração para permitir reenvios.
     const areaChave = document.getElementById("chave-administrativa");
 
     if (areaChave) {
@@ -190,7 +188,9 @@ async function reenviarPendentes() {
         const dados = await resposta.json();
 
         if (!resposta.ok && resposta.status !== 207) {
-            throw new Error(dados.erro || "Falha ao reenviar os e-mails.");
+            throw new Error(
+                dados.erro || "Falha ao reenviar os e-mails."
+            );
         }
 
         mostrarResultadoEnvios(dados);
@@ -206,14 +206,14 @@ async function reenviarPendentes() {
     }
 }
 
-// Botão opcional de reenvio, caso exista no HTML
+// Botão opcional de reenvio
 const btnReenviar = document.getElementById("btn-reenviar");
 
 if (btnReenviar) {
     btnReenviar.addEventListener("click", reenviarPendentes);
 }
 
-// Começa outro cadastro sem apagar sorteios anteriores
+// Começa outro sorteio
 btnNovoSorteio.addEventListener("click", () => {
     participantes.length = 0;
 

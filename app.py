@@ -7,11 +7,12 @@ import hmac
 import hashlib
 import secrets
 import random
-import sqlite3
 import smtplib
 
 from datetime import datetime
 from email.message import EmailMessage
+
+import psycopg
 from flask import Flask, render_template, request, jsonify
 from dotenv import load_dotenv
 
@@ -22,8 +23,7 @@ app.secret_key = os.getenv("FLASK_SECRET_KEY")
 
 EMAIL_REMETENTE = os.getenv("EMAIL_REMETENTE")
 SENHA_EMAIL = os.getenv("SENHA_EMAIL")
-
-BANCO = "amigo_oculto.db"
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 
 # =====================================
@@ -31,9 +31,10 @@ BANCO = "amigo_oculto.db"
 # =====================================
 
 def conectar_banco():
-    conexao = sqlite3.connect(BANCO)
-    conexao.execute("PRAGMA foreign_keys = ON")
-    return conexao
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL não configurada.")
+
+    return psycopg.connect(DATABASE_URL)
 
 
 def criar_banco():
@@ -53,7 +54,7 @@ def criar_banco():
             CREATE TABLE IF NOT EXISTS envios (
                 sorteio_id TEXT NOT NULL,
                 email TEXT NOT NULL,
-                enviado INTEGER DEFAULT 0,
+                enviado BOOLEAN NOT NULL DEFAULT FALSE,
                 PRIMARY KEY (sorteio_id, email),
                 FOREIGN KEY (sorteio_id)
                     REFERENCES sorteios(id)
@@ -115,9 +116,10 @@ def validar_participantes(lista):
 
 def realizar_sorteio(participantes):
     destinatarios = participantes.copy()
+    gerador = random.SystemRandom()
 
     while True:
-        random.SystemRandom().shuffle(destinatarios)
+        gerador.shuffle(destinatarios)
 
         if all(
             pessoa["email"] != amigo["email"]
@@ -160,17 +162,18 @@ def enviar_email(nome, email, amigo):
 # PROCESSAR ENVIOS PENDENTES
 # =====================================
 
-
 def processar_envios(sorteio_id):
     with conectar_banco() as conexao:
         registro = conexao.execute("""
             SELECT participantes, resultados
             FROM sorteios
-            WHERE id = ?
+            WHERE id = %s
         """, (sorteio_id,)).fetchone()
 
         if not registro:
-            return jsonify({"erro": "Sorteio não encontrado."}), 404
+            return jsonify({
+                "erro": "Sorteio não encontrado."
+            }), 404
 
         participantes = json.loads(registro[0])
         resultados = json.loads(registro[1])
@@ -183,7 +186,7 @@ def processar_envios(sorteio_id):
         pendentes = conexao.execute("""
             SELECT email
             FROM envios
-            WHERE sorteio_id = ? AND enviado = 0
+            WHERE sorteio_id = %s AND enviado = FALSE
         """, (sorteio_id,)).fetchall()
 
     for (email,) in pendentes:
@@ -197,8 +200,8 @@ def processar_envios(sorteio_id):
             with conectar_banco() as conexao:
                 conexao.execute("""
                     UPDATE envios
-                    SET enviado = 1
-                    WHERE sorteio_id = ? AND email = ?
+                    SET enviado = TRUE
+                    WHERE sorteio_id = %s AND email = %s
                 """, (sorteio_id, email))
 
         except Exception:
@@ -208,14 +211,14 @@ def processar_envios(sorteio_id):
         restantes = conexao.execute("""
             SELECT COUNT(*)
             FROM envios
-            WHERE sorteio_id = ? AND enviado = 0
+            WHERE sorteio_id = %s AND enviado = FALSE
         """, (sorteio_id,)).fetchone()[0]
 
         if restantes == 0:
             conexao.execute("""
                 UPDATE sorteios
                 SET status = 'concluido'
-                WHERE id = ?
+                WHERE id = %s
             """, (sorteio_id,))
 
     if restantes == 0:
@@ -270,7 +273,7 @@ def criar_sorteio():
                 INSERT INTO sorteios
                 (id, chave_admin_hash, participantes,
                  resultados, status, criado_em)
-                VALUES (?, ?, ?, ?, ?, ?)
+                VALUES (%s, %s, %s, %s, %s, %s)
             """, (
                 sorteio_id,
                 chave_hash,
@@ -280,15 +283,18 @@ def criar_sorteio():
                 datetime.now().isoformat()
             ))
 
-            conexao.executemany("""
-                INSERT INTO envios (sorteio_id, email, enviado)
-                VALUES (?, ?, 0)
-            """, [
-                (sorteio_id, pessoa["email"])
-                for pessoa in participantes
-            ])
+            with conexao.cursor() as cursor:
+                cursor.executemany("""
+                    INSERT INTO envios
+                    (sorteio_id, email, enviado)
+                    VALUES (%s, %s, FALSE)
+                """, [
+                    (sorteio_id, pessoa["email"])
+                    for pessoa in participantes
+                ])
 
-    except sqlite3.Error:
+    except psycopg.Error:
+        app.logger.exception("Erro ao registrar sorteio.")
         return jsonify({
             "erro": "Não foi possível registrar o sorteio."
         }), 500
@@ -311,22 +317,28 @@ def reenvio(sorteio_id):
     chave = request.headers.get("X-Admin-Key", "")
 
     if not chave:
-        return jsonify({"erro": "Autorização necessária."}), 401
+        return jsonify({
+            "erro": "Autorização necessária."
+        }), 401
 
     with conectar_banco() as conexao:
         registro = conexao.execute("""
             SELECT chave_admin_hash
             FROM sorteios
-            WHERE id = ?
+            WHERE id = %s
         """, (sorteio_id,)).fetchone()
 
     if not registro:
-        return jsonify({"erro": "Sorteio não encontrado."}), 404
+        return jsonify({
+            "erro": "Sorteio não encontrado."
+        }), 404
 
     chave_hash = hashlib.sha256(chave.encode()).hexdigest()
 
     if not hmac.compare_digest(chave_hash, registro[0]):
-        return jsonify({"erro": "Autorização inválida."}), 401
+        return jsonify({
+            "erro": "Autorização inválida."
+        }), 401
 
     return processar_envios(sorteio_id)
 
