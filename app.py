@@ -6,11 +6,10 @@ import uuid
 import hmac
 import hashlib
 import secrets
-import random
-import smtplib
+import urllib.request
+import urllib.error
 
 from datetime import datetime
-from email.message import EmailMessage
 
 import psycopg
 from flask import Flask, render_template, request, jsonify
@@ -21,9 +20,9 @@ load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY")
 
-EMAIL_REMETENTE = os.getenv("EMAIL_REMETENTE")
-SENHA_EMAIL = os.getenv("SENHA_EMAIL")
 DATABASE_URL = os.getenv("DATABASE_URL")
+GOOGLE_SCRIPT_URL = os.getenv("GOOGLE_SCRIPT_URL")
+CHAVE_ADMIN = os.getenv("CHAVE_ADMIN")
 
 
 # =====================================
@@ -116,7 +115,7 @@ def validar_participantes(lista):
 
 def realizar_sorteio(participantes):
     destinatarios = participantes.copy()
-    gerador = random.SystemRandom()
+    gerador = secrets.SystemRandom()
 
     while True:
         gerador.shuffle(destinatarios)
@@ -134,28 +133,45 @@ def realizar_sorteio(participantes):
 
 
 # =====================================
-# ENVIO DE E-MAIL
+# ENVIO DE E-MAIL PELO GOOGLE APPS SCRIPT
 # =====================================
 
 def enviar_email(nome, email, amigo):
-    if not EMAIL_REMETENTE or not SENHA_EMAIL:
-        raise RuntimeError("Configuração de e-mail incompleta.")
+    if not GOOGLE_SCRIPT_URL or not CHAVE_ADMIN:
+        raise RuntimeError(
+            "Configuração do Google Apps Script incompleta."
+        )
 
-    mensagem = EmailMessage()
-    mensagem["Subject"] = "Seu resultado do Amigo Oculto!"
-    mensagem["From"] = EMAIL_REMETENTE
-    mensagem["To"] = email
+    dados = {
+        "token": CHAVE_ADMIN,
+        "nome": nome,
+        "email": email,
+        "amigo": amigo["nome"]
+    }
 
-    mensagem.set_content(
-        f"Olá, {nome}!\n\n"
-        f"Seu amigo oculto é: {amigo['nome']}!\n\n"
-        "Guarde segredo e boa diversão!"
+    payload = json.dumps(dados).encode("utf-8")
+
+    requisicao = urllib.request.Request(
+        GOOGLE_SCRIPT_URL,
+        data=payload,
+        headers={
+            "Content-Type": "application/json"
+        },
+        method="POST"
     )
 
-    with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as servidor:
-        servidor.starttls()
-        servidor.login(EMAIL_REMETENTE, SENHA_EMAIL)
-        servidor.send_message(mensagem)
+    with urllib.request.urlopen(requisicao, timeout=30) as resposta:
+        retorno = json.loads(
+            resposta.read().decode("utf-8")
+        )
+
+    if not isinstance(retorno, dict) or not retorno.get("sucesso"):
+        erro = (
+            retorno.get("erro", "Falha no envio do e-mail.")
+            if isinstance(retorno, dict)
+            else "Resposta inválida do serviço de e-mail."
+        )
+        raise RuntimeError(erro)
 
 
 # =====================================
@@ -205,6 +221,9 @@ def processar_envios(sorteio_id):
                 """, (sorteio_id, email))
 
         except Exception:
+            app.logger.exception(
+                "Falha ao enviar um e-mail."
+            )
             continue
 
     with conectar_banco() as conexao:
