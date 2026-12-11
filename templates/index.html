@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description" content="Organize seu amigo oculto de forma simples e segura.">
+
+    <title>Amigo Oculto</title>
+
+   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</head>
+
+<body>
+
+    <main class="container">
+
+        <!-- TELA 1: INÍCIO -->
+        <section id="menu_comecar" class="tela tela-inicio">
+
+            <div class="decoracao decoracao-topo">
+                <img src="https://api.iconify.design/lucide/snowflake.svg?color=%23D9B77E" alt="">
+            </div>
+
+            <span class="etiqueta">UMA CELEBRAÇÃO ESPECIAL</span>
+
+            <h1>Amigo Oculto</h1>
+
+            <p class="descricao">
+                Organize seu amigo oculto de forma simples,
+                rápida e segura.
+            </p>
+
+            <button type="button" id="btn-comecar" class="botao botao-principal">
+                Começar
+            </button>
+
+            <div class="decoracao decoracao-base">
+                <img src="https://api.iconify.design/lucide/gift.svg?color=%23B92F36" alt="">
+            </div>
+
+        </section>
+
+
+        <!-- TELA 2: CADASTRO -->
+        <section id="cadastro" class="tela tela-cadastro" hidden>
+
+            <span class="etiqueta">ETAPA 01</span>
+
+            <h2 class="titulo-cadastro">Cadastrar Participantes</h2>
+
+            <p class="descricao">
+                Adicione os nomes e e-mails de todos os participantes.
+            </p>
+
+            <form id="form-participante">
+
+                <!-- CAMPO NOME -->
+                <div class="campo">
+
+                    <div class="enfeite">
+                        <img src="https://api.iconify.design/lucide/user-round.svg?color=%238A603A" alt="">
+                    </div>
+
+                    <div class="campo-conteudo">
+                        <label for="nome-participante">Nome do participante</label>
+
+                        <input type="text" id="nome-participante" name="nome" placeholder="Digite o nome"
+                            autocomplete="name" required>
+                    </div>
+
+                </div>
+
+
+                <!-- CAMPO E-MAIL -->
+                <div class="campo">
+
+                    <div class="enfeite">
+                        <img src="https://api.iconify.design/lucide/mail.svg?color=%238A603A" alt="">
+                    </div>
+
+                    <div class="campo-conteudo">
+                        <label for="email-participante">E-mail do participante</label>
+
+                        <input type="email" id="email-participante" name="email" placeholder="Digite o e-mail"
+                            autocomplete="email" required>
+                    </div>
+
+                </div>
+
+                <button type="submit" class="botao botao-adicionar">
+                    + Adicionar participante
+                </button>
+
+            </form>
+
+
+            <!-- PARTICIPANTES CADASTRADOS -->
+            <div class="lista-container">
+
+                <h3>Participantes cadastrados</h3>
+
+                <ul class="lista-participantes" id="lista-participantes" aria-live="polite">
+                    <!-- JavaScript adicionará os participantes aqui -->
+                </ul>
+
+            </div>
+
+
+            <button type="button" id="btn-sortear" class="botao botao-principal">
+                Realizar sorteio
+            </button>
+
+        </section>
+
+
+        <!-- TELA 3: PROCESSAMENTO -->
+        <section id="processamento" class="tela tela-processamento" hidden>
+
+            <div class="icone-destaque">
+                <img src="https://api.iconify.design/lucide/dices.svg?color=%23D9B77E" alt="">
+            </div>
+
+            <span class="etiqueta">ETAPA 02</span>
+
+            <h2>Realizando o sorteio</h2>
+
+            <p class="descricao">
+                Estamos preparando os resultados e enviando
+                os e-mails aos participantes.
+            </p>
+
+            <div class="indicador-carregamento" aria-label="Carregando"></div>
+
+        </section>
+
+
+        <!-- TELA 4: CONCLUSÃO -->
+        <section id="conclusao" class="tela tela-conclusao" hidden>
+
+            <div class="icone-destaque icone-sucesso">
+                <img src="https://api.iconify.design/lucide/circle-check.svg?color=%23166B42" alt="">
+            </div>
+
+            <span class="etiqueta">ETAPA 03</span>
+
+            <h2 class="titulo-conclusao">Sorteio concluído!</h2>
+
+            <p class="descricao">
+                Os e-mails foram aceitos para envio pelo serviço
+                de mensagens.
+            </p>
+
+            <button type="button" id="btn-novo-sorteio" class="botao botao-principal">
+                Novo sorteio
+            </button>
+
+        </section>
+
+    </main>
+
+</body>
+
+</html>
